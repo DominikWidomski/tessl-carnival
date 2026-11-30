@@ -254,7 +254,7 @@ export function groundBounds(map: MidwayMap): Box {
   };
 }
 
-/** The open field round the midway, filling the view from the horizon down. */
+/** The open beach round the midway, filling the view from the horizon down. */
 export function drawField(ctx: Ctx, view: Box) {
   ctx.fillStyle = palette.haze;
   ctx.fillRect(view.left, HORIZON, view.right - view.left, 6);
@@ -275,8 +275,8 @@ export interface GroundLayer {
 }
 
 /**
- * Draws the parts of the ground that never change (the grass, paths, trees
- * and the hedge's back two sides) once, onto an off-screen canvas covering
+ * Draws the parts of the ground that never change (the sand, boardwalks, palm
+ * trees and the sea wall's back two sides) once, onto an off-screen canvas covering
  * groundBounds(map). It uses `scale` device pixels per world pixel, or less
  * when that would make the canvas too big, so its size stays bounded however
  * long the midway grows.
@@ -291,12 +291,28 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(scale, 0, 0, scale, -bounds.left * scale, -bounds.top * scale);
 
-  // Lighter plots of grass inside the hedge, raised a little above the paths.
+  // Lighter sand inside the sea wall, and boardwalks raised a little above it.
   poly(ctx, rectPoints({ x: 0, y: 0, w: map.width, h: map.height }), palette.grassLight);
   for (const path of map.paths) poly(ctx, rectPoints(path, 3), palette.grassEdge);
   for (const path of map.paths) poly(ctx, rectPoints(path), palette.path);
 
-  // Tufts of grass.
+  // The boardwalk's planks run across each walk.
+  ctx.strokeStyle = palette.pathShade;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (const path of map.paths) {
+    const across = path.w >= path.h;
+    const length = across ? path.w : path.h;
+    for (let i = 0.25; i < length; i += 0.25) {
+      const [ax, ay] = across ? at(path.x + i, path.y) : at(path.x, path.y + i);
+      const [bx, by] = across ? at(path.x + i, path.y + path.h) : at(path.x + path.w, path.y + i);
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+    }
+  }
+  ctx.stroke();
+
+  // Ripples in the sand.
   ctx.strokeStyle = palette.grassDark;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -311,31 +327,51 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   }
   ctx.stroke();
 
-  // Trees out in the field behind the midway.
-  for (let i = 0; i < map.width; i += 2) tree(ctx, i + 0.5 + hash(i, 1) * 0.6, -1.4 - hash(i, 2));
-  for (let i = 2; i < map.height; i += 2) tree(ctx, -1.4 - hash(1, i), i + 0.5 + hash(2, i) * 0.6);
+  // Palm trees out on the beach behind the midway.
+  for (let i = 0; i < map.width; i += 2) palm(ctx, i + 0.5 + hash(i, 1) * 0.6, -1.4 - hash(i, 2));
+  for (let i = 2; i < map.height; i += 2) palm(ctx, -1.4 - hash(1, i), i + 0.5 + hash(2, i) * 0.6);
 
   hedge(ctx, { x: 0, y: 0, w: map.width, h: 1 });
   hedge(ctx, { x: 0, y: 0, w: 1, h: map.height });
   return { canvas, scale };
 }
 
-function tree(ctx: Ctx, x: number, y: number) {
+function palm(ctx: Ctx, x: number, y: number) {
   const [px, py] = at(x, y);
-  oval(ctx, px + 4, py + 1, 12, 5, palette.shadow);
-  poly(
-    ctx,
-    [
-      [px - 1.5, py],
-      [px + 1.5, py],
-      [px + 1.5, py - 12],
-      [px - 1.5, py - 12],
-    ],
-    palette.woodDark,
-  );
-  oval(ctx, px, py - 20, 11, 11, palette.hedgeDark);
-  oval(ctx, px - 2, py - 22, 9, 9, palette.hedge);
-  oval(ctx, px - 4, py - 25, 4, 4, palette.hedgeLight);
+  const lean = hash(x * 7, y * 7) > 0.5 ? 1 : -1;
+  oval(ctx, px + 6, py + 1, 12, 4, palette.shadow);
+  // A ringed trunk, leaning a little more towards the top.
+  for (let i = 0; i < 7; i++) {
+    const k = i / 6;
+    oval(
+      ctx,
+      px + lean * k * k * 7,
+      py - i * 5,
+      2.4,
+      2.4,
+      i % 2 ? palette.trunkDark : palette.trunk,
+    );
+  }
+  const top: Pt = [px + lean * 7, py - 32];
+  ctx.lineCap = 'round';
+  for (const [dx, dy, color] of [
+    [-15, 6, palette.palmDark],
+    [15, 6, palette.palmDark],
+    [-11, -5, palette.palm],
+    [11, -5, palette.palm],
+    [-17, 1, palette.palm],
+    [17, 1, palette.palm],
+    [0, -9, palette.palm],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(top[0], top[1]);
+    ctx.quadraticCurveTo(top[0] + dx * 0.5, top[1] + Math.min(dy, 0) - 6, top[0] + dx, top[1] + dy);
+    ctx.stroke();
+  }
+  oval(ctx, top[0] - 1.5, top[1] + 2, 1.6, 1.6, palette.woodDark);
+  oval(ctx, top[0] + 1.5, top[1] + 2.5, 1.6, 1.6, palette.woodDark);
 }
 
 function hedge(ctx: Ctx, area: Rect) {
@@ -353,7 +389,7 @@ function hedge(ctx: Ctx, area: Rect) {
   );
 }
 
-/** The hedge's front two sides, which can stand in front of anything. */
+/** The sea wall's front two sides, which can stand in front of anything. */
 export function drawFrontHedge(ctx: Ctx, map: MidwayMap) {
   const h = map.height - 1;
   hedge(ctx, { x: map.width - 1, y: 1, w: 1, h: map.height - 1 });
@@ -1343,30 +1379,35 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
 
 const BOOTH_SCHEMES = [
   {
-    wall: palette.gold,
-    wallShade: palette.goldShade,
-    awning: [palette.blue, palette.cream],
-    awningShade: [palette.blueShade, palette.creamShade],
+    wall: palette.mint,
+    wallShade: palette.mintShade,
+    awning: [palette.neonPink, palette.cream],
+    awningShade: [palette.pinkShade, palette.creamShade],
+    neon: palette.neonPink,
   },
   {
     wall: palette.cream,
     wallShade: palette.creamShade,
-    awning: [palette.red, palette.cream],
-    awningShade: [palette.redShade, palette.creamShade],
-  },
-  {
-    wall: palette.sky2,
-    wallShade: palette.blue,
-    awning: [palette.gold, palette.cream],
-    awningShade: [palette.goldShade, palette.creamShade],
+    awning: [palette.blue, palette.cream],
+    awningShade: [palette.blueShade, palette.creamShade],
+    neon: palette.neonCyan,
   },
   {
     wall: palette.pink,
     wallShade: palette.pinkShade,
-    awning: [palette.red, palette.gold],
-    awningShade: [palette.redShade, palette.goldShade],
+    awning: [palette.purple, palette.cream],
+    awningShade: [palette.purple, palette.creamShade],
+    neon: palette.neonCyan,
+  },
+  {
+    wall: palette.sky2,
+    wallShade: palette.blue,
+    awning: [palette.red, palette.cream],
+    awningShade: [palette.redShade, palette.creamShade],
+    neon: palette.neonPink,
   },
 ] as const;
+
 const CLOSED_SCHEME = {
   wall: palette.closed,
   wallShade: palette.closedShade,
@@ -1510,6 +1551,22 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
     scheme.awning,
   );
 
+  // Neon tubes along the roof's two front edges, a wide soft glow under a
+  // bright core. Two strokes instead of a canvas blur keep it cheap.
+  const neon = open ? BOOTH_SCHEMES[slot.index % BOOTH_SCHEMES.length].neon : undefined;
+  if (neon) {
+    const edge = [
+      at(x0 - 0.06, y1 + 0.06, wall + 3),
+      at(x1 + 0.06, y1 + 0.06, wall + 3),
+      at(x1 + 0.06, y0 - 0.06, wall + 3),
+    ];
+    ctx.globalAlpha = 0.35 + 0.1 * Math.sin(t * 3 + slot.index);
+    stroke(ctx, edge, neon, 5);
+    ctx.globalAlpha = 1;
+    stroke(ctx, edge, neon, 1.6);
+    stroke(ctx, edge, palette.white, 0.6);
+  }
+
   // The sign on the roof, with the game's name on it.
   const signAt = at(x0 + s / 2, y0 + s / 2, BOOTH_SIGN_HEIGHT - 6);
   onPlane(ctx, signAt, () => {
@@ -1528,7 +1585,7 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
       60,
       16,
       open
-        ? { board: palette.cream, edge: palette.red, text: palette.red }
+        ? { board: palette.ink, edge: neon ?? palette.neonPink, text: neon ?? palette.neonPink }
         : { board: palette.metal, edge: palette.closedShade, text: palette.closedShade },
       glow,
     );

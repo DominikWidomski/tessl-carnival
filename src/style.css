@@ -7,7 +7,12 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--color-background);
+  background: linear-gradient(
+      180deg,
+      var(--color-background) 0 60%,
+      color-mix(in srgb, var(--color-surface) 70%, var(--color-background))
+    )
+    fixed;
   color: var(--color-text);
   font-family: var(--font-family);
 }
@@ -19,10 +24,13 @@ a {
 .awning {
   padding: 20px 16px 28px;
   text-align: center;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--color-stripeA) 0 48px,
-    var(--color-stripeB) 48px 96px
+  /* A Neon Shores sunset: night sky down to a hot orange horizon. */
+  background: linear-gradient(
+    180deg,
+    var(--color-background) 0%,
+    var(--color-surface) 35%,
+    var(--color-accent) 75%,
+    var(--color-stripeA) 100%
   );
   clip-path: polygon(
     0 0,
@@ -55,11 +63,28 @@ a {
   display: inline-block;
   padding: 6px 18px;
   border-radius: var(--radius);
+  border: 2px solid var(--color-water);
   background: var(--color-background);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--color-water) 60%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--color-water) 40%, transparent);
   color: var(--color-accent);
   font-size: 28px;
   font-weight: bold;
+  letter-spacing: 0.06em;
   text-decoration: none;
+  text-shadow:
+    0 0 6px var(--color-accent),
+    0 0 18px color-mix(in srgb, var(--color-accent) 60%, transparent);
+}
+
+.tagline {
+  display: block;
+  color: var(--color-water);
+  font-size: 12px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px var(--color-water);
 }
 
 main {
@@ -105,6 +130,7 @@ body[data-view='midway'] main {
   border: 2px solid var(--color-accent);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--color-background) 88%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent);
 }
 
 .midway-help {
@@ -126,7 +152,7 @@ body[data-view='midway'] main {
 }
 
 .midway-credit a {
-  color: var(--color-accent);
+  color: var(--color-water);
   font-weight: bold;
   text-decoration: none;
 }
@@ -164,6 +190,7 @@ kbd {
 .midway-guide h2 {
   margin: 0 0 6px;
   color: var(--color-muted);
+  color: var(--color-water);
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -200,8 +227,11 @@ kbd {
   left: 50%;
   width: min(360px, calc(100% - 32px));
   padding: 16px 20px;
+  border-color: var(--color-water);
   transform: translateX(-50%);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-water) 20%, transparent),
+    0 0 18px color-mix(in srgb, var(--color-water) 45%, transparent);
 }
 
 .booth-card[hidden] {
@@ -215,6 +245,8 @@ kbd {
 
 .booth-card h2 {
   margin: 0 0 6px;
+  color: var(--color-accent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 60%, transparent);
 }
 
 .booth-card .description {
@@ -235,7 +267,8 @@ kbd {
   display: inline-block;
   padding: 8px 20px;
   border-radius: var(--radius);
-  background: var(--color-accent);
+  background: linear-gradient(90deg, var(--color-accent), var(--color-stripeA));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 60%, transparent);
   color: var(--color-background);
   font-weight: bold;
   text-decoration: none;
@@ -262,6 +295,8 @@ kbd {
 
 .game-header h1 {
   margin: 0;
+  color: var(--color-accent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 60%, transparent);
 }
 
 .game canvas {
@@ -269,6 +304,7 @@ kbd {
   width: 100%;
   height: auto;
   border-radius: var(--radius);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--color-water) 35%, transparent);
   cursor: crosshair;
   touch-action: none;
 }
