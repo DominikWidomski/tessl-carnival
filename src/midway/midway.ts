@@ -261,14 +261,31 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   };
 
   const draw = (t: number) => {
-    // The sky, and clouds drifting slowly behind the midway.
+    // The sunset sky, the sun going down, and clouds drifting slowly behind
+    // the midway.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const horizon = (HORIZON - camera.y) * zoom;
     const sky = ctx.createLinearGradient(0, horizon - 260 * zoom, 0, horizon);
     sky.addColorStop(0, palette.skyHigh);
+    sky.addColorStop(0.55, palette.skyMid);
     sky.addColorStop(1, palette.sky);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, canvas.clientWidth, Math.max(0, horizon + 2));
+    const sunR = 70 * zoom;
+    const sunX = canvas.clientWidth * 0.7;
+    const sun = ctx.createLinearGradient(0, horizon - sunR, 0, horizon);
+    sun.addColorStop(0, palette.sun);
+    sun.addColorStop(1, palette.sunLow);
+    ctx.fillStyle = sun;
+    ctx.beginPath();
+    ctx.arc(sunX, horizon, sunR, Math.PI, Math.PI * 2);
+    ctx.fill();
+    // Bands cut through the sun's lower half, wider towards the horizon.
+    ctx.fillStyle = palette.sky;
+    for (let i = 1; i <= 4; i++) {
+      const h = i * 1.6 * zoom;
+      ctx.fillRect(sunX - sunR, horizon - sunR * (0.5 - i * 0.1) - h / 2, sunR * 2, h);
+    }
 
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
     const span = view.w + 200;

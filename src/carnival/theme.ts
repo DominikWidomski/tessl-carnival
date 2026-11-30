@@ -4,19 +4,21 @@
  */
 export const theme = {
   colors: {
-    background: '#1b1035',
-    surface: '#2a1a52',
-    text: '#fff8e7',
-    muted: '#b9a9d9',
-    accent: '#ffcc33',
-    danger: '#ff5a5f',
-    stripeA: '#e63946',
-    stripeB: '#fff8e7',
-    water: '#5ec8f2',
-    wood: '#8a5a3b',
+    // Neon Shores: a night sky, hot pink and electric cyan neon, a sunset
+    // orange, and pastel art deco peach for the surfaces neon sits on.
+    background: '#170b33',
+    surface: '#3b1d6e',
+    text: '#fff4fa',
+    muted: '#c7b5f2',
+    accent: '#ff3fb4',
+    danger: '#ff6a3d',
+    stripeA: '#ff7a4d',
+    stripeB: '#ffe3cf',
+    water: '#2fe6e6',
+    wood: '#9a6a4c',
   },
   font: {
-    family: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
+    family: '"Futura", "Century Gothic", "Avenir Next", "Trebuchet MS", system-ui, sans-serif',
     small: 14,
     body: 18,
     title: 32,
@@ -28,7 +30,7 @@ export const theme = {
   },
 } as const;
 
-/** Canvas font string, e.g. canvasFont('title') → 'bold 32px "Trebuchet MS", …'. */
+/** Canvas font string, e.g. canvasFont('title') → 'bold 32px "Futura", …'. */
 export function canvasFont(size: 'small' | 'body' | 'title', weight: 'normal' | 'bold' = 'normal') {
   return `${weight} ${theme.font[size]}px ${theme.font.family}`;
 }
