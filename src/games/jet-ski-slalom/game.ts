@@ -98,10 +98,24 @@ export function buoysOf(gate: Gate): { x: number; y: number }[] {
   ];
 }
 
-/** Whether a jet ski at (x, SKI_Y) touches a buoy or a rock. */
-export function hasCrashed(state: JetSkiState, x = state.x): boolean {
+/** The closest a point comes to the origin while it moves in a straight line from (ax, ay) to (bx, by). */
+function closestToOrigin(ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length));
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+/**
+ * Whether the jet ski touches a buoy or a rock. With no `fromX` or `scroll` it checks the jet ski
+ * at (x, SKI_Y) as things stand. Otherwise it checks the whole frame that just happened: the jet
+ * ski steering from `fromX` to `x` while the water scrolled `scroll` pixels, so nothing slips past
+ * between one frame and the next.
+ */
+export function hasCrashed(state: JetSkiState, x = state.x, fromX = x, scroll = 0): boolean {
   const touches = (cx: number, cy: number, radius: number) =>
-    Math.hypot(x - cx, SKI_Y - cy) < SKI_RADIUS + radius;
+    closestToOrigin(cx - fromX, cy - scroll - SKI_Y, cx - x, cy - SKI_Y) < SKI_RADIUS + radius;
   return (
     state.gates.some((gate) => buoysOf(gate).some((b) => touches(b.x, b.y, BUOY_RADIUS))) ||
     state.rocks.some((rock) => touches(rock.x, rock.y, rock.radius))
@@ -120,14 +134,17 @@ export function resolveGate(state: JetSkiState, gate: Gate): void {
   }
 }
 
-/** Puts a new gate at the top of the bay, and sometimes a rock in the water above it. */
-export function spawnGate(state: JetSkiState, random: () => number = Math.random): void {
+/**
+ * Puts a new gate at the top of the bay, or `ahead` pixels further down when it should have come
+ * into view earlier in a long step, and sometimes a rock in the water above it.
+ */
+export function spawnGate(state: JetSkiState, random: () => number = Math.random, ahead = 0): void {
   const min = SHORE + GATE_WIDTH / 2;
   const max = WIDTH - SHORE - GATE_WIDTH / 2;
   const last = state.gates.at(-1)?.x ?? WIDTH / 2;
   const low = Math.max(min, last - GATE_DRIFT);
   const high = Math.min(max, last + GATE_DRIFT);
-  const gate: Gate = { x: low + random() * (high - low), y: -BUOY_RADIUS, resolved: false };
+  const gate: Gate = { x: low + random() * (high - low), y: ahead - BUOY_RADIUS, resolved: false };
   state.gates.push(gate);
 
   if (random() < ROCK_CHANCE) {
@@ -140,8 +157,16 @@ export function spawnGate(state: JetSkiState, random: () => number = Math.random
   }
 }
 
-/** Advances the game by `dt` seconds: scrolls the bay, scores gates and checks for a crash. */
-export function step(state: JetSkiState, dt: number, random: () => number = Math.random): void {
+/**
+ * Advances the game by `dt` seconds: scrolls the bay, scores gates and checks for a crash. `fromX`
+ * is where the jet ski was before it steered this frame, so a crash during the frame counts too.
+ */
+export function step(
+  state: JetSkiState,
+  dt: number,
+  random: () => number = Math.random,
+  fromX = state.x,
+): void {
   if (state.phase !== 'playing') return;
 
   const scroll = SCROLL_SPEED * dt;
@@ -150,12 +175,12 @@ export function step(state: JetSkiState, dt: number, random: () => number = Math
   for (const rock of state.rocks) rock.y += scroll;
 
   state.untilNextGate -= scroll;
-  if (state.untilNextGate <= 0) {
-    spawnGate(state, random);
+  while (state.untilNextGate <= 0) {
+    spawnGate(state, random, -state.untilNextGate);
     state.untilNextGate += GATE_SPACING;
   }
 
-  if (hasCrashed(state)) {
+  if (hasCrashed(state, state.x, fromX, scroll)) {
     state.phase = 'over';
     state.ending = 'crash';
     return;
@@ -327,6 +352,8 @@ export const jetSkiSlalom: CarnivalGame = {
     const restart = () => {
       state = createState();
       targetX = state.x;
+      keys.left = false;
+      keys.right = false;
       scoreRecorded = false;
     };
 
@@ -345,10 +372,16 @@ export const jetSkiSlalom: CarnivalGame = {
       else return;
       event.preventDefault();
     };
+    // A key let go while the window is in the background never sends keyup, so forget held keys.
+    const onBlur = () => {
+      keys.left = false;
+      keys.right = false;
+    };
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
+    window.addEventListener('blur', onBlur);
 
     let frame = 0;
     let last = performance.now();
@@ -362,8 +395,9 @@ export const jetSkiSlalom: CarnivalGame = {
         // An arrow key was just let go: hold course.
         targetX = state.x;
       }
+      const fromX = state.x;
       steer(state, targetX, dt);
-      step(state, dt);
+      step(state, dt, Math.random, fromX);
       if (state.phase === 'over' && !scoreRecorded) {
         recordScore(jetSkiSlalom.id, state.score);
         scoreRecorded = true;
@@ -379,6 +413,7 @@ export const jetSkiSlalom: CarnivalGame = {
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', onBlur);
     };
   },
 };

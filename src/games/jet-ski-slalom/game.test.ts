@@ -27,8 +27,8 @@ function quietState() {
   return state;
 }
 
-function gateAt(x: number, y: number): Gate {
-  return { x, y, resolved: false };
+function gateAt(x: number, y: number, resolved = false): Gate {
+  return { x, y, resolved };
 }
 
 describe('jet ski slalom', () => {
@@ -143,6 +143,24 @@ describe('jet ski slalom', () => {
       expect(hasCrashed(state)).toBe(true);
     });
 
+    it('crashes into a buoy it touches partway through a frame', () => {
+      const state = quietState();
+      // The jet ski steers 21px right while the buoy drifts 11px down. It is clear of the buoy
+      // where the frame starts and where it ends, but not halfway through.
+      const dt = 0.05;
+      const buoyX = 400;
+      state.gates.push(gateAt(buoyX + GATE_WIDTH / 2, SKI_Y + 16, true));
+      const fromX = buoyX - 20;
+      state.x = buoyX + 1;
+      expect(STEER_SPEED * dt).toBeCloseTo(21);
+      expect(SCROLL_SPEED * dt).toBeCloseTo(11);
+      expect(hasCrashed(state, fromX)).toBe(false);
+      step(state, dt, Math.random, fromX);
+      expect(hasCrashed(state)).toBe(false);
+      expect(state.phase).toBe('over');
+      expect(state.ending).toBe('crash');
+    });
+
     it('ends the round on a crash, and scores nothing more', () => {
       const state = quietState();
       state.rocks.push({ x: state.x, y: SKI_Y - 5, radius: 10 });
@@ -184,6 +202,19 @@ describe('jet ski slalom', () => {
       expect(state.gates).toHaveLength(1);
       step(state, (GATE_SPACING / SCROLL_SPEED) * 0.1, random);
       expect(state.gates).toHaveLength(2);
+    });
+
+    it('sends the same gates in one long step as in many short ones', () => {
+      const random = () => 0.9;
+      const long = createState();
+      step(long, 3, random);
+      const short = createState();
+      for (let i = 0; i < 300; i++) step(short, 0.01, random);
+      expect(long.gates).toHaveLength(short.gates.length);
+      expect(long.gates.map((g) => g.y)).toEqual(
+        short.gates.map((g) => g.y).map((y) => expect.closeTo(y, 6)),
+      );
+      expect(long.untilNextGate).toBeCloseTo(short.untilNextGate);
     });
 
     it('puts new gates and rocks inside the bay, with the rock clear of its gate', () => {
